@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Reads from Bugsnag's Data Access API with the token in .env, so the token never
+# reaches whoever runs this (the triage skill). GET only: it can't change an error.
+#
+#   bin/bugsnag <path-and-query> <output-file>
+#   bin/bugsnag "/projects/<id>/errors?per_page=30" errors.json
+#
+# Prints the HTTP status; the body goes to <output-file>.
+set -euo pipefail
+
+path=${1:?usage: bin/bugsnag <path-and-query> <output-file>}
+out=${2:?usage: bin/bugsnag <path-and-query> <output-file>}
+[[ $path == /* ]] || { echo "path must start with /" >&2; exit 64; }
+
+env_file="$(cd "$(dirname "$0")/.." && pwd)/.env"
+token=$(grep '^BUGSNAG_DATA_ACCESS_TOKEN=' "$env_file" | cut -d= -f2- | tr -d '[:space:]')
+[[ -n $token ]] || { echo "BUGSNAG_DATA_ACCESS_TOKEN is missing from .env" >&2; exit 78; }
+
+curl -sS -G -o "$out" -w '%{http_code}\n' \
+  -H "Authorization: token $token" \
+  "https://api.bugsnag.com$path"
