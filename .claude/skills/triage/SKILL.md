@@ -12,28 +12,20 @@ Fetch open errors from Bugsnag (odontome-prod), rank them by business impact, fi
 - API base: `https://api.bugsnag.com`
 - Project ID: `6043b9b3f908a5000e66364e` (odontome-prod)
 - Error page for humans: `https://app.bugsnag.com/odontome-prod/odontome-prod/errors/<error_id>`
-- Token: `BUGSNAG_DATA_ACCESS_TOKEN` in the gitignored `.env` at the repo root. This is a personal auth token for the Data Access API — `BUGSNAG_API_KEY` is the notifier key and will NOT work.
+- Requests go through `bin/bugsnag`, which reads `BUGSNAG_DATA_ACCESS_TOKEN` from the gitignored `.env` itself, so the token never reaches you (`.env` is denied to Claude). It is a personal auth token for the Data Access API; `BUGSNAG_API_KEY` is the notifier key and will NOT work.
 
 ## Guardrails (absolute)
 
 - **Read-only against Bugsnag.** GET requests only. Never comment on, snooze, or change the status of an error. The user marks errors fixed after deploying.
 - **Never merge the PR.** Only the user merges.
 - **No PII in written artifacts.** Events carry patient/user emails, names, and request params in `metaData`, `request`, and `user`. Use them to diagnose, but terminal summaries, commit messages, and PR bodies may only contain: error class, controller#action context, counts, timestamps, and in-project stack frames.
-- **Never print the token.** Read it into a shell variable; don't echo it or put it in URLs.
 
 ## Step 1 — Fetch
 
-Read the token (strip whitespace — a trailing space in `.env` has caused a real 401):
+List open errors (ignored/snoozed errors are excluded by this filter). `bin/bugsnag` prints the HTTP status and writes the body to a file; parse from the file (zsh `echo` corrupts JSON backslashes):
 
 ```bash
-TOKEN=$(grep '^BUGSNAG_DATA_ACCESS_TOKEN=' <repo-root>/.env | cut -d= -f2- | tr -d '[:space:]')
-```
-
-List open errors (ignored/snoozed errors are excluded by this filter). Write responses to files in the scratchpad and parse from the file — zsh `echo` corrupts JSON backslashes:
-
-```bash
-curl -s -H "Authorization: token $TOKEN" -o errors.json \
-  "https://api.bugsnag.com/projects/6043b9b3f908a5000e66364e/errors?filters%5Berror.status%5D%5B%5D%5Btype%5D=eq&filters%5Berror.status%5D%5B%5D%5Bvalue%5D=open&sort=last_seen&direction=desc&per_page=30"
+bin/bugsnag "/projects/6043b9b3f908a5000e66364e/errors?filters%5Berror.status%5D%5B%5D%5Btype%5D=eq&filters%5Berror.status%5D%5B%5D%5Bvalue%5D=open&sort=last_seen&direction=desc&per_page=30" errors.json
 ```
 
 Useful fields per error: `id`, `error_class`, `context`, `events`, `users`, `unhandled`, `severity`, `first_seen`, `last_seen`.
@@ -41,8 +33,7 @@ Useful fields per error: `id`, `error_class`, `context`, `events`, `users`, `unh
 For each open error, fetch the latest full event (`/errors/:id/events/latest` does NOT exist — use the list with `per_page=1`):
 
 ```bash
-curl -s -H "Authorization: token $TOKEN" -o event_<error_id>.json \
-  "https://api.bugsnag.com/errors/<error_id>/events?per_page=1&full_reports=true"
+bin/bugsnag "/errors/<error_id>/events?per_page=1&full_reports=true" event_<error_id>.json
 ```
 
 Useful fields per event: `exceptions[0].message`, `exceptions[0].stacktrace` (filter `in_project: true`), `request`, `breadcrumbs`, `metaData`, `context`, `unhandled`.

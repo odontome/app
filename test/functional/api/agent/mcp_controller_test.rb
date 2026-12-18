@@ -423,6 +423,37 @@ class Api::Agent::McpControllerTest < ActionController::TestCase
     end
   end
 
+  # Every tool that reads, checked against the values themselves, so a renamed or
+  # nested field can't slip a patient's private data through.
+  test 'no tool response contains a patient private value' do
+    raw_token = enable_agent_access(@practice)
+    @request.headers['Authorization'] = "Bearer #{raw_token}"
+
+    secrets = {
+      email: 'pii-probe@example.test', telephone: '555-0100-PII', mobile: '555-0101-PII',
+      emergency_telephone: '555-0102-PII', address: 'PII probe street 1', allergies: 'PII-probe-allergy',
+      medications: 'PII-probe-medication', past_illnesses: 'PII-probe-illness', surgeries: 'PII-probe-surgery',
+      family_diseases: 'PII-probe-family', drugs_use: 'PII-probe-drugs', date_of_birth: Date.new(1901, 2, 3)
+    }
+    Patient.with_practice(@practice.id).update_all(secrets)
+
+    calls = [
+      ['list_datebooks', {}],
+      ['list_doctors', {}],
+      ['search_patients', { query: @patient.lastname }],
+      ['list_appointments', { datebook_id: @datebook.id, start: 44.days.ago.to_i.to_s, end: 44.days.from_now.to_i.to_s }]
+    ]
+    calls.each_with_index do |(name, arguments), index|
+      post_mcp(method: 'tools/call', id: 900 + index, params: { name: name, arguments: arguments })
+      assert_response :success
+      assert_equal false, JSON.parse(@response.body).dig('result', 'isError'), "#{name} failed"
+
+      secrets.each do |field, value|
+        assert_not_includes @response.body, value.to_s, "#{name} exposes a patient's #{field}"
+      end
+    end
+  end
+
   # --- tools/call: list_appointments date range validation ---
 
   test 'should reject list_appointments with missing or invalid dates without a server error' do
