@@ -8,7 +8,9 @@ gem 'bcrypt', '~> 3.1', '>= 3.1.20'
 gem 'bugsnag', '~> 6.28'
 gem 'gibberish', '~> 2.1.0'
 gem 'icalendar', '~> 2.12.0'
-gem 'image_processing', '~> 1.2'
+gem 'image_processing', '~> 2.0'
+gem 'mini_magick', '~> 5.3', require: false # test environment's variant processor; loaded when an image is processed
+gem 'ruby-vips', '~> 2.3', require: false # variant processor everywhere else; loaded when an image is processed
 gem 'jquery-rails', '~> 4.6'
 gem 'paper_trail', '~> 17.0'
 gem 'pg', '~> 1.6.2'
