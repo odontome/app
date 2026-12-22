@@ -259,6 +259,16 @@ class PracticesControllerTest < ActionController::TestCase
     assert_not_nil assigns(:max_date)
   end
 
+  test 'should download the balance of the practice as a CSV file' do
+    get :balance, params: { format: :csv }
+    assert_response :success
+    assert_equal 'text/csv', response.media_type
+
+    header, *rows = CSV.parse(response.body, col_sep: ';', skip_blanks: true)
+    assert_equal [I18n.t(:name), I18n.t(:created_at), I18n.t(:notes), I18n.t('payments.attributes.currency'), I18n.t(:amount)], header
+    assert_equal [['Edwin Brito', '-10.99'], ['Edwin Brito', '10.99']], rows.map { |row| [row[0], row[4]] }.sort_by { |row| row[1].to_f }
+  end
+
   test 'should get appointments page for logged in admin user' do
     get :appointments
     assert_response :success

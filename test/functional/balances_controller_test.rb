@@ -14,6 +14,16 @@ class BalancesControllerTest < ActionController::TestCase
     assert_select 'svg.icon-tabler-stethoscope[aria-hidden="true"]', count: 1
   end
 
+  test 'should download the balance of a patient as a CSV file' do
+    get :index, params: { patient_id: 1, format: :csv }
+    assert_response :success
+    assert_equal 'text/csv', response.media_type
+
+    header, *rows = CSV.parse(response.body, col_sep: ';', skip_blanks: true)
+    assert_equal [I18n.t(:created_at), I18n.t(:notes), I18n.t('payments.attributes.currency'), I18n.t(:amount)], header
+    assert_equal [['Refunded by doctor', '-10.99'], [nil, '10.99']], rows.map { |row| [row[1], row[3]] }.sort_by { |row| row[1].to_f }
+  end
+
   test 'should create an income entry' do
     entry = {
       amount: 9.99,
