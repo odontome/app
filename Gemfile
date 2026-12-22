@@ -14,7 +14,7 @@ gem 'mini_magick', '~> 5.3', require: false # test environment's variant process
 gem 'ruby-vips', '~> 2.3', require: false # variant processor everywhere else; loaded when an image is processed
 gem 'jquery-rails', '~> 4.6'
 gem 'paper_trail', '~> 17.0'
-gem 'pg', '~> 1.6.2'
+gem 'pg', '~> 1.7.0'
 gem 'premailer-rails', '~> 1.11.1'
 gem 'puma', '~> 7.0'
 gem 'rack-attack', '~> 6.8'
